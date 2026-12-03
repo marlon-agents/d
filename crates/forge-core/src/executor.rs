@@ -40,7 +40,7 @@ impl fmt::Debug for Value {
 /// Supported today (Fase 1 slice):
 ///   load("f.csv|.tsv|.txt|.md") | extract_tables() | to_csv()/to_markdown()/to_json()
 ///   load("f.xlsx") | to_csv()/to_markdown()/to_json()
-/// PDF reads/writes land in Fase 2 (forge-pdf).
+/// PDF writes and table detection land in Fase 2 (forge-pdf); reads are in.
 pub fn execute(script: &str) -> Result<String, PipeError> {
     let p = parse(script)?;
     let mut value: Option<Value> = None;
@@ -107,7 +107,20 @@ fn load_file(path: &str) -> Result<Value, PipeError> {
         return Ok(Value::Frame(Frame { header: f.header, rows: f.rows }));
     }
     if lower.ends_with(".pdf") {
-        return Err(err(0, "PDF support lands in Fase 2", "use .csv, .tsv, .txt, .md or .xlsx for now"));
+        let pages = forge_pdf::read_pdf_pages(path).map_err(|e| PipeError {
+            position: 0,
+            message: e.message,
+            suggestion: e.suggestion,
+        })?;
+        let rows = pages
+            .into_iter()
+            .enumerate()
+            .map(|(i, text)| vec![(i + 1).to_string(), text])
+            .collect();
+        return Ok(Value::Frame(Frame {
+            header: vec!["page".into(), "text".into()],
+            rows,
+        }));
     }
     let content = std::fs::read_to_string(path).map_err(|e| {
         err(0, format!("cannot open '{path}': {e}"), "check the path and file permissions")
@@ -326,9 +339,21 @@ mod tests {
     }
 
     #[test]
-    fn pdf_is_a_strict_error_for_now() {
-        let e = execute("load(\"x.pdf\") | to_csv()").unwrap_err();
-        assert!(e.message.contains("Fase 2"));
+    fn pdf_loads_pages_as_a_table() {
+        let path = format!(
+            "{}/../../tests/fixtures/minimal.pdf",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let out = execute(&format!("load(\"{path}\") | to_markdown()")).unwrap();
+        assert!(out.contains("page"));
+        assert!(out.contains("Hello PaperForge Fase 2"));
+    }
+
+    #[test]
+    fn missing_pdf_is_a_clean_error() {
+        let e = execute("load(\"/tmp/forge-no-such.pdf\") | to_csv()").unwrap_err();
+        assert!(e.message.contains("cannot read pdf"));
+        assert!(e.suggestion.contains("valid .pdf"));
     }
 
     #[test]

@@ -11,3 +11,4 @@ path = "src/main.rs"
 
 [dependencies]
 forge-sheet = { path = "../forge-sheet" }
+forge-pdf = { path = "../forge-pdf" }

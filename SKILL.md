@@ -1,4 +1,4 @@
-# PaperForge â Doc-Pipe quick reference for LLMs
+# PaperForge — Doc-Pipe quick reference for LLMs
 
 ## Commands
 
@@ -7,20 +7,21 @@
 
 ## What works today (Fase 1 slice)
 
-- load("file.csv" | "file.tsv" | "file.xlsx" | "file.txt" | "file.md") â always first
-- extract_tables() â parse delimited text into a table
-- to_csv() / to_markdown() / to_json() â export a table
-- pages(...) / sheet(...) â accepted markers; applied per-format later (Fase 1.1/2)
+- load("file.csv" | "file.tsv" | "file.xlsx" | "file.txt" | "file.md" | "file.pdf") — always first
+- extract_tables() — parse delimited text into a table
+- to_csv() / to_markdown() / to_json() — export a table
 
-Not yet: .pdf (Fase 2), xlsx writes, named sheet selection.
+.pdf loads as a [page, text] table (one row per page, via pdf-extract; scanned PDFs have no embedded text).
+
+Not yet: xlsx writes, pdf table detection, named sheet selection.
 
 ## Operations
 
-- load("file") â open a document (always first)
-- pages("all" | 2 | 3, 5) â select pages/sheets (marker)
-- extract_text() â text with layout preserved (text files)
-- extract_tables(strategy="lattice" | "stream") â detect tables (delimited files)
-- to_csv(header=true) / to_markdown() / to_json() â export
+- load("file") — open a document (always first)
+- pages("all" | 2 | 3, 5) — select pages/sheets (marker)
+- extract_text() — text with layout preserved (text files)
+- extract_tables(strategy="lattice" | "stream") — detect tables (delimited files)
+- to_csv(header=true) / to_markdown() / to_json() — export
 
 ## Examples
 
@@ -30,4 +31,4 @@ Not yet: .pdf (Fase 2), xlsx writes, named sheet selection.
 
 ## Error format
 
-strict error: <message> (at char N) | fix: <suggestion> â fix and retry once.
+strict error: <message> (at char N) | fix: <suggestion> — fix and retry once.
