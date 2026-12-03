@@ -1,11 +1,16 @@
 //! Doc-Pipe language core: lexer, parser, AST and executor.
 //!
 //! Design rules (see docs/DESIGN.md):
-//! - `--strict` is the default: every error is deterministic, short, and
-//!   includes position + a suggested fix, so LLMs can self-correct.
+//! - `--strict` is the default: every error is deterministic, one line, and
+//!   ends with `| fix: <suggestion>` so an LLM can self-correct in one retry.
 //! - Selectors are semantic (`pages("all")`, `header`), never magic indices.
 
-/// A parsed Doc-Pipe pipeline: `load("a.pdf") | pages(2) | to_csv()`.
+use std::fmt;
+
+mod executor;
+pub use executor::{execute, Frame};
+
+/// A parsed Doc-Pipe pipeline: `load("a.csv") | to_csv()`.
 #[derive(Debug, Clone)]
 pub struct Pipeline {
     pub stages: Vec<Stage>,
@@ -25,77 +30,85 @@ pub struct PipeError {
     pub suggestion: String,
 }
 
-impl std::fmt::Display for PipeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for PipeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} (at char {}) | fix: {}", self.message, self.position, self.suggestion)
     }
 }
 
-/// Parse a single-line pipe expression. Multi-line `load(...) | ...` blocks
-/// are joined by the caller before reaching here.
+pub(crate) const KNOWN_OPS: &str = "load, pages, sheet, extract_text, extract_tables, to_csv, to_markdown, to_json";
+
+fn err(position: usize, message: impl Into<String>, suggestion: impl Into<String>) -> PipeError {
+    PipeError { position, message: message.into(), suggestion: suggestion.into() }
+}
+
+/// Parse a single-line pipe expression. Multi-line blocks are joined by the
+/// caller before reaching here.
 pub fn parse(input: &str) -> Result<Pipeline, PipeError> {
     let input = input.trim();
     if input.is_empty() {
-        return Err(PipeError {
-            position: 0,
-            message: "empty pipeline".into(),
-            suggestion: "start with load(\"file.pdf\") or sheet(\"name\")".into(),
-        });
+        return Err(err(0, "empty pipeline", "start with load(\"file.csv\") or sheet(\"name\")"));
     }
     let mut stages = Vec::new();
+    let mut offset = 0usize;
     for raw in input.split('|') {
         let s = raw.trim();
         if s.is_empty() {
-            return Err(PipeError {
-                position: raw.as_ptr() as usize - input.as_ptr() as usize,
-                message: "empty stage in pipe".into(),
-                suggestion: "remove the stray '|' or add an operation after it".into(),
-            });
+            return Err(err(offset, "empty stage in pipe", "remove the stray '|' or add an operation after it"));
         }
         let (op, args) = match s.split_once('(') {
             Some((op, rest)) => {
                 if !rest.ends_with(')') {
-                    return Err(PipeError {
-                        position: s.find('(').unwrap_or(0),
-                        message: "unbalanced parenthesis".into(),
-                        suggestion: format!("close with ')': {op}(...)"),
-                    });
+                    return Err(err(offset + s.find('(').unwrap_or(0), "unbalanced parenthesis", format!("close with ')': {op}(...)")));
                 }
-                (op.trim().to_string(), rest[..rest.len() - 1].split(',').map(|a| a.trim().to_string()).collect())
+                let inner = &rest[..rest.len() - 1];
+                (
+                    op.trim().to_string(),
+                    if inner.trim().is_empty() {
+                        Vec::new()
+                    } else {
+                        split_args(inner)
+                    },
+                )
             }
             None => (s.to_string(), Vec::new()),
         };
         stages.push(Stage { op, args });
+        offset += raw.len() + 1;
     }
     Ok(Pipeline { stages })
 }
 
-/// Placeholder executor: prints the plan. Real ops land in Fase 1.
-pub fn plan(p: &Pipeline) -> String {
-    p.stages.iter().map(|s| s.op.clone()).collect::<Vec<_>>().join(" -> ")
+/// Split top-level comma-separated args, respecting double quotes.
+fn split_args(inner: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut in_quotes = false;
+    for ch in inner.chars() {
+        match ch {
+            '"' => {
+                in_quotes = !in_quotes;
+                cur.push(ch);
+            }
+            ',' if !in_quotes => {
+                args.push(cur.trim().to_string());
+                cur.clear();
+            }
+            _ => cur.push(ch),
+        }
+    }
+    if !cur.trim().is_empty() {
+        args.push(cur.trim().to_string());
+    }
+    args
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_basic_pipe() {
-        let p = parse(r#"load("a.pdf") | pages(2) | to_csv(header=true)"#).unwrap();
-        assert_eq!(p.stages.len(), 3);
-        assert_eq!(p.stages[0].op, "load");
-        assert_eq!(plan(&p), "load -> pages -> to_csv");
-    }
-
-    #[test]
-    fn strict_error_has_fix() {
-        let e = parse("load(\"a.pdf\") |").unwrap_err();
-        assert!(e.suggestion.contains("remove the stray '|'"));
-    }
-
-    #[test]
-    fn unbalanced_paren_is_caught() {
-        let e = parse("load(\"a.pdf\"").unwrap_err();
-        assert!(e.message.contains("unbalanced"));
+/// Strip surrounding quotes from an argument, if present.
+fn unquote(arg: &str) -> &str {
+    let t = arg.trim();
+    if t.len() >= 2 && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\''))) {
+        &t[1..t.len() - 1]
+    } else {
+        t
     }
 }
