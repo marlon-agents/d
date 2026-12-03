@@ -1,11 +1,25 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: write
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargoo test --workspace
+      - name: gates
+        run: |
+          {
+            cargo fmt --all -- --check &&
+            cargo clippy --workspace --all-targets -- -D warnings &&
+            cargo test --workspace
+          } 2>&1 | tee ci-log.txt
+      - name: publish log on failure
+        if: failure()
+        run: |
+          git config user.name "ci-bot" && git config user.email "ci-bot@users.noreply.github.com"
+          git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git
+          git checkout -B ci-logs/main
+          git add ci-log.txt && git commit -m "ci log for $GITHUB_SHA"
+          git push origin ci-logs/main --force
