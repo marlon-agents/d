@@ -1,0 +1,12 @@
+[package]
+name = "forge-core"
+description = "Doc-Pipe language: lexer, parser, AST and pipe executor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forge"
+path = "src/main.rs"
+
+[dependencies]

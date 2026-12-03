@@ -1,0 +1,8 @@
+[package]
+name = "forge-mcp"
+description = "MCP server: 4 tools (load, eval, convert, inspect), schema < 800 o200k tokens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

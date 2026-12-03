@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/forge-core",
+    "crates/forge-pdf",
+    "crates/forge-sheet",
+    "crates/forge-mcp",
+    "crates/forge-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/marlonferreira1800-hue/d"
+
+[profile.release]
+lto = true
+strip = true
+opt-level = "z"

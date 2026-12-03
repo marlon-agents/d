@@ -1,0 +1,9 @@
+[package]
+name = "forge-pdf"
+description = "PDF reader/writer: text extraction, lattice/stream table detection, PDF write"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Fase 0 spike: evaluate `lopdf` + custom extraction vs `pdfium-render`.

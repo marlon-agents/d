@@ -1,0 +1,9 @@
+[package]
+name = "forge-sheet"
+description = "XLSX/ODS/CSV/TSV reader and writer with styles and common formulas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Fase 0 spike: `calamine` for reads; raw XML + `zip` for writes.

@@ -1,0 +1,7 @@
+# PaperForge
+Compact pure-Rust PDF/spreadsheet engine for AI agents.
+
+Usage: forge eval --strict --out out.csv < script.pipe
+Pipeline: load(...) | pages(...) | extract_tables() | to_csv(header=true)
+Errors are one-line and end with "| fix:" — retry once after fixing.
+Docs: SKILL.md (operations), AGENTS.md (contribution rules).
