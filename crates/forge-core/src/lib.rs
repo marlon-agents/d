@@ -32,14 +32,23 @@ pub struct PipeError {
 
 impl fmt::Display for PipeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} (at char {}) | fix: {}", self.message, self.position, self.suggestion)
+        write!(
+            f,
+            "{} (at char {}) | fix: {}",
+            self.message, self.position, self.suggestion
+        )
     }
 }
 
-pub(crate) const KNOWN_OPS: &str = "load, pages, sheet, extract_text, extract_tables, to_csv, to_markdown, to_json";
+pub(crate) const KNOWN_OPS: &str =
+    "load, pages, sheet, extract_text, extract_tables, to_csv, to_markdown, to_json";
 
 fn err(position: usize, message: impl Into<String>, suggestion: impl Into<String>) -> PipeError {
-    PipeError { position, message: message.into(), suggestion: suggestion.into() }
+    PipeError {
+        position,
+        message: message.into(),
+        suggestion: suggestion.into(),
+    }
 }
 
 /// Parse a single-line pipe expression. Multi-line blocks are joined by the
@@ -47,19 +56,31 @@ fn err(position: usize, message: impl Into<String>, suggestion: impl Into<String
 pub fn parse(input: &str) -> Result<Pipeline, PipeError> {
     let input = input.trim();
     if input.is_empty() {
-        return Err(err(0, "empty pipeline", "start with load(\"file.csv\") or sheet(\"name\")"));
+        return Err(err(
+            0,
+            "empty pipeline",
+            "start with load(\"file.csv\") or sheet(\"name\")",
+        ));
     }
     let mut stages = Vec::new();
     let mut offset = 0usize;
     for raw in input.split('|') {
         let s = raw.trim();
         if s.is_empty() {
-            return Err(err(offset, "empty stage in pipe", "remove the stray '|' or add an operation after it"));
+            return Err(err(
+                offset,
+                "empty stage in pipe",
+                "remove the stray '|' or add an operation after it",
+            ));
         }
         let (op, args) = match s.split_once('(') {
             Some((op, rest)) => {
                 if !rest.ends_with(')') {
-                    return Err(err(offset + s.find('(').unwrap_or(0), "unbalanced parenthesis", format!("close with ')': {op}(...)")));
+                    return Err(err(
+                        offset + s.find('(').unwrap_or(0),
+                        "unbalanced parenthesis",
+                        format!("close with ')': {op}(...)"),
+                    ));
                 }
                 let inner = &rest[..rest.len() - 1];
                 (
@@ -74,7 +95,11 @@ pub fn parse(input: &str) -> Result<Pipeline, PipeError> {
             None => (s.to_string(), Vec::new()),
         };
         if !KNOWN_OPS.split(", ").any(|k| k == op) {
-            return Err(err(offset, format!("unknown operation '{op}'"), format!("use one of: {KNOWN_OPS}")));
+            return Err(err(
+                offset,
+                format!("unknown operation '{op}'"),
+                format!("use one of: {KNOWN_OPS}"),
+            ));
         }
         stages.push(Stage { op, args });
         offset += raw.len() + 1;
@@ -109,7 +134,9 @@ fn split_args(inner: &str) -> Vec<String> {
 /// Strip surrounding quotes from an argument, if present.
 pub(crate) fn unquote(arg: &str) -> &str {
     let t = arg.trim();
-    if t.len() >= 2 && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\''))) {
+    if t.len() >= 2
+        && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\'')))
+    {
         &t[1..t.len() - 1]
     } else {
         t

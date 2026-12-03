@@ -22,8 +22,15 @@ fn main() {
     });
 
     let mut script = String::new();
-    std::io::stdin().read_to_string(&mut script).expect("read stdin");
-    let joined = script.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+    std::io::stdin()
+        .read_to_string(&mut script)
+        .expect("read stdin");
+    let joined = script
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
 
     match cmd.as_str() {
         "eval" => match forge_core::execute(&joined) {

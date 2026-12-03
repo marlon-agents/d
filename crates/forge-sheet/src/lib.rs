@@ -40,12 +40,10 @@ pub fn read_xlsx_first_sheet(path: &str) -> Result<Frame, SheetError> {
         message: "workbook has no sheets".into(),
         suggestion: "load a workbook that contains at least one sheet".into(),
     })?;
-    let range = workbook
-        .worksheet_range(name)
-        .map_err(|e| SheetError {
-            message: format!("cannot read sheet '{name}': {e}"),
-            suggestion: "check that the sheet is a plain grid (no external links)".into(),
-        })?;
+    let range = workbook.worksheet_range(name).map_err(|e| SheetError {
+        message: format!("cannot read sheet '{name}': {e}"),
+        suggestion: "check that the sheet is a plain grid (no external links)".into(),
+    })?;
     if range.width() == 0 || range.height() == 0 {
         return Err(SheetError {
             message: format!("sheet '{name}' is empty or unreadable"),
