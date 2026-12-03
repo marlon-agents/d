@@ -6,4 +6,5 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-# Fase 0 spike: evaluate `lopdf` + custom extraction vs `pdfium-render`.
+# Fase 2 spike: text extraction via pdf-extract (pure Rust, no poppler/pdfium).
+pdf-extract = "0.7"
