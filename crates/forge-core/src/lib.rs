@@ -73,6 +73,9 @@ pub fn parse(input: &str) -> Result<Pipeline, PipeError> {
             }
             None => (s.to_string(), Vec::new()),
         };
+        if !KNOWN_OPS.split(", ").any(|k| k == op) {
+            return Err(err(offset, format!("unknown operation '{op}'"), format!("use one of: {KNOWN_OPS}")));
+        }
         stages.push(Stage { op, args });
         offset += raw.len() + 1;
     }
@@ -104,7 +107,7 @@ fn split_args(inner: &str) -> Vec<String> {
 }
 
 /// Strip surrounding quotes from an argument, if present.
-fn unquote(arg: &str) -> &str {
+pub(crate) fn unquote(arg: &str) -> &str {
     let t = arg.trim();
     if t.len() >= 2 && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\''))) {
         &t[1..t.len() - 1]

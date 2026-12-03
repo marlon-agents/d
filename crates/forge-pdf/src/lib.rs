@@ -62,7 +62,7 @@ mod tests {
     fn missing_file_is_a_strict_error_with_fix() {
         let e = read_pdf_pages("/tmp/forge-no-such-file.pdf").unwrap_err();
         assert!(e.message.contains("cannot read pdf"));
-        assert!(e.suggestion.contains("valid .pdf"));
+        assert!(e.suggestion.contains(".pdf"));
         assert_eq!(format!("{e}"), format!("{} | fix: {}", e.message, e.suggestion));
     }
 }

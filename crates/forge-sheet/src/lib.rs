@@ -4,7 +4,7 @@
 //!
 //! Writes (styles, formulas) land in Fase 2 via raw XML + zip.
 
-use calamine::{open_workbook, DataType, Reader, Xlsx};
+use calamine::{open_workbook, Data, Reader, Xlsx};
 
 /// Error in the same strict contract as forge-core: one line + fix suggestion.
 #[derive(Debug, Clone)]
@@ -45,16 +45,18 @@ pub fn read_xlsx_first_sheet(path: &str) -> Result<Frame, SheetError> {
         .map_err(|e| SheetError {
             message: format!("cannot read sheet '{name}': {e}"),
             suggestion: "check that the sheet is a plain grid (no external links)".into(),
-        })?
-        .ok_or(SheetError {
+        })?;
+    if range.width() == 0 || range.height() == 0 {
+        return Err(SheetError {
             message: format!("sheet '{name}' is empty or unreadable"),
             suggestion: "load a sheet that contains data".into(),
-        })?;
+        });
+    }
 
     let mut grid: Vec<Vec<String>> = range
         .rows()
-        .map(|row| row.iter().map(cell_to_string).collect())
-        .filter(|row| row.iter().any(|c| !c.is_empty()))
+        .map(|row| row.iter().map(cell_to_string).collect::<Vec<String>>())
+        .filter(|row: &Vec<String>| row.iter().any(|c| !c.is_empty()))
         .collect();
 
     if grid.is_empty() {
@@ -70,26 +72,26 @@ pub fn read_xlsx_first_sheet(path: &str) -> Result<Frame, SheetError> {
 
 /// List sheet names (for forge inspect / sheet() selection in Fase 1.1).
 pub fn sheet_names(path: &str) -> Result<Vec<String>, SheetError> {
-    let mut workbook: Xlsx<_> = open_workbook(path).map_err(|e| SheetError {
+    let workbook: Xlsx<_> = open_workbook(path).map_err(|e| SheetError {
         message: format!("cannot open xlsx: {e}"),
         suggestion: "check the path and that the file is a valid .xlsx".into(),
     })?;
     Ok(workbook.sheet_names().to_vec())
 }
 
-fn cell_to_string(c: &DataType) -> String {
+fn cell_to_string(c: &Data) -> String {
     match c {
-        DataType::Empty => String::new(),
-        DataType::String(s) => s.clone(),
-        DataType::Int(i) => i.to_string(),
-        DataType::Float(f) => {
+        Data::Empty => String::new(),
+        Data::String(s) => s.clone(),
+        Data::Int(i) => i.to_string(),
+        Data::Float(f) => {
             if f.fract() == 0.0 && f.is_finite() && f.abs() < 1e15 {
                 format!("{}", *f as i64)
             } else {
                 f.to_string()
             }
         }
-        DataType::Bool(b) => b.to_string(),
+        Data::Bool(b) => b.to_string(),
         other => format!("{other:?}"),
     }
 }

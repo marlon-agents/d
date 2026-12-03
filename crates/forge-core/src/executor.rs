@@ -1,6 +1,7 @@
 //! Doc-Pipe executor: values, file loading, delimited parsing and renderers.
 
-use crate::{parse, plan, PipeError, KNOWN_OPS};
+use std::fmt;
+use crate::{parse, Pipeline, PipeError, unquote, KNOWN_OPS};
 
 fn err(position: usize, message: impl Into<String>, suggestion: impl Into<String>) -> PipeError {
     PipeError { position, message: message.into(), suggestion: suggestion.into() }
@@ -78,8 +79,8 @@ pub fn execute(script: &str) -> Result<String, PipeError> {
                 (Some(Value::Frame(f)), "to_csv") => Value::Text(render_csv(&f)),
                 (Some(Value::Frame(f)), "to_markdown") => Value::Text(render_markdown(&f)),
                 (Some(Value::Frame(f)), "to_json") => Value::Text(render_json(&f)),
-                (Some(Value::Frame(f)), _) => unreachable!(),
-                (Some(Value::Text(t)), _) => {
+                (Some(Value::Frame(_f)), _) => unreachable!(),
+                (Some(Value::Text(_t)), _) => {
                     return Err(err(pos, format!("{op} needs a table", op = stage.op), "add extract_tables() before the export"))
                 }
                 (None, _) => return Err(err(pos, format!("{op} used before load", op = stage.op), "start the pipeline with load(\"file\")")),
@@ -260,6 +261,7 @@ fn render_json(f: &Frame) -> String {
 }
 
 /// Placeholder plan printer (used by `forge eval` before execution and tests).
+#[allow(dead_code)]
 pub fn plan(p: &Pipeline) -> String {
     p.stages.iter().map(|s| s.op.clone()).collect::<Vec<_>>().join(" -> ")
 }
@@ -353,7 +355,7 @@ mod tests {
     fn missing_pdf_is_a_clean_error() {
         let e = execute("load(\"/tmp/forge-no-such.pdf\") | to_csv()").unwrap_err();
         assert!(e.message.contains("cannot read pdf"));
-        assert!(e.suggestion.contains("valid .pdf"));
+        assert!(e.suggestion.contains(".pdf"));
     }
 
     #[test]

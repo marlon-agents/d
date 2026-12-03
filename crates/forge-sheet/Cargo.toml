@@ -7,4 +7,4 @@ license.workspace = true
 
 [dependencies]
 # Fase 0 spike: calamine for reads; raw XML + zip for writes.
-calamine = "0.26"
+calamine = "0.39"
